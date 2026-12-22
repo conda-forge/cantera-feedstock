@@ -49,7 +49,7 @@ requirements:
     - numpy
     - libboost-devel
     - fmt
-    - eigen
+    - eigen-abi-devel
     - yaml-cpp
     - sundials <8
     - hdf5 >=1.14
@@ -86,7 +86,7 @@ outputs:
       host:
         - libboost-headers
         - fmt
-        - eigen
+        - eigen-abi-devel
         - yaml-cpp
         - sundials <8
         - hdf5 >=1.14
@@ -114,6 +114,9 @@ outputs:
     script: build_devel.sh  # [not win]
     script: build_devel.bat  # [win]
     build:
+      # Cantera exposes Eigen types in its public C++ headers.
+      run_exports:
+        - {{ pin_compatible('eigen-abi', max_pin='x.x.x.x') }}
       ignore_run_exports:
         # only the header part of these libraries are used
         - libboost-headers
@@ -132,7 +135,7 @@ outputs:
       host:
         - libboost-headers
         - fmt
-        - eigen
+        - eigen-abi-devel
         - yaml-cpp
         - sundials <8
         - pywin32  # [win]
@@ -145,7 +148,7 @@ outputs:
         - llvm-openmp  # [osx]
         - libgomp      # [linux]
       run:
-        - eigen
+        - eigen-abi-devel
         - fmt
         - {{ pin_subpackage('libcantera', exact=True) }}
     test:
