@@ -25,12 +25,9 @@ build:
   script_env:
     - "CT_GIT_COMMIT=4a8358eb80cfeb50474386b5f9ec0b3a83519889"
 
-# The requirements for Python and NumPy are mandatory in this section because that's
-# how conda smithy rendering of this recipe produces one build configuration for each
-# supported Python and NumPy version. There don't seem to be any overlinking warnings
-# from this set of configuration. In addition, the build selector is required for the
-# build/python dependency, even though we require that dependency regardless of whether
-# we're cross-compiling
+# Keep Python and NumPy in the top-level host requirements so conda-smithy
+# includes all supported variants in each platform's CI configuration.
+# The build Python selector is also needed for cross-compilation.
 requirements:
   build:
     - python                                 # [build_platform != target_platform]
@@ -45,7 +42,7 @@ requirements:
     - typing_extensions  # [py < 311]
     - ruamel.yaml
   host:
-    - python >=3.10
+    - python
     - numpy
     - libboost-devel
     - fmt
