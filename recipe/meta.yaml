@@ -51,8 +51,8 @@ requirements:
     - fmt
     - eigen-abi-devel
     - yaml-cpp
-    - sundials <8
-    - hdf5 >=1.14
+    - sundials
+    - hdf5
     - highfive >=2.7
     - pywin32  # [win]
     - openblas  # [win]
@@ -88,8 +88,8 @@ outputs:
         - fmt
         - eigen-abi-devel
         - yaml-cpp
-        - sundials <8
-        - hdf5 >=1.14
+        - sundials
+        - hdf5
         - highfive >=2.7
         - pywin32  # [win]
         - openblas  # [win]
@@ -100,7 +100,6 @@ outputs:
         - llvm-openmp  # [osx]
         - libgomp      # [linux]
       run:
-        - hdf5 >=1.14
         - fmt
         - blas * *openblas  # [win]
     test:
@@ -114,6 +113,9 @@ outputs:
     script: build_devel.sh  # [not win]
     script: build_devel.bat  # [win]
     build:
+      # The exact libcantera dependency differs between HDF5 variants.
+      force_use_keys:
+        - hdf5
       # Cantera exposes Eigen types in its public C++ headers.
       run_exports:
         - {{ pin_compatible('eigen-abi', max_pin='x.x.x.x') }}
@@ -137,7 +139,7 @@ outputs:
         - fmt
         - eigen-abi-devel
         - yaml-cpp
-        - sundials <8
+        - sundials
         - pywin32  # [win]
         - {{ pin_subpackage('libcantera', exact=True) }}
         - openblas  # [win]
@@ -197,7 +199,7 @@ outputs:
         - fmt
         - eigen
         - yaml-cpp
-        - sundials <8
+        - sundials
         - pywin32  # [win]
         - cython
         - jinja2
@@ -219,6 +221,9 @@ outputs:
         - ruamel.yaml
         - {{ pin_subpackage('libcantera', exact=True) }}
     build:
+      # The exact libcantera dependency differs between HDF5 variants.
+      force_use_keys:
+        - hdf5
       ignore_run_exports:
         # only the header part of these libraries are used
         - libboost-headers
