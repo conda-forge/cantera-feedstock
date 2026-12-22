@@ -2,6 +2,9 @@
 # the build/script_env section.
 {% set version = "3.2.0" %}
 
+{# Doxygen 1.18.0 crashes generating Cantera.tag on macOS. #}
+{% set doxygen = "doxygen <1.18" if osx else "doxygen" %}
+
 package:
   name: cantera-recipe
   version: {{ version }}
@@ -9,12 +12,15 @@ package:
 source:
   - url: https://github.com/Cantera/cantera/archive/v3.2.0.tar.gz
     sha256: f01e25e33f9d5e37db7ababe5af36b60caabff52dba04bb221d53e44735f60ec
+    patches:
+      # Backport https://github.com/Cantera/cantera/pull/2063 for NumPy >=2.4.
+      - numpy-species-slicing.patch
   - url: https://github.com/Cantera/cantera-example-data/archive/v3.2.0.tar.gz
     sha256: 1b52e0d4e90c3b90213d71893167d13a27fec2790c9d79fbd6f3e71e0f778e4a
     folder: data/example_data
 
 build:
-  number: 0
+  number: 1
   include_recipe: True
   script_env:
     - "CT_GIT_COMMIT=4a8358eb80cfeb50474386b5f9ec0b3a83519889"
@@ -34,7 +40,7 @@ requirements:
     - {{ compiler('cxx') }}
     - scons >=4.1
     - packaging
-    - doxygen
+    - {{ doxygen }}
     - jinja2
     - typing_extensions  # [py < 311]
     - ruamel.yaml
@@ -73,7 +79,7 @@ outputs:
         - {{ compiler('cxx') }}
         - scons >=4.1
         - packaging
-        - doxygen
+        - {{ doxygen }}
         - jinja2
         - typing_extensions  # [py < 311]
         - ruamel.yaml
@@ -119,7 +125,7 @@ outputs:
         - {{ compiler('cxx') }}
         - scons >=4.1
         - packaging
-        - doxygen
+        - {{ doxygen }}
         - jinja2
         - typing_extensions  # [py < 311]
         - ruamel.yaml
@@ -177,7 +183,7 @@ outputs:
         - {{ compiler('cxx') }}
         - scons >=4.1
         - packaging
-        - doxygen
+        - {{ doxygen }}
       host:
         - python
         - pip
@@ -206,6 +212,7 @@ outputs:
         - libgomp      # [linux]
       run:
         - python
+        - typing_extensions >=4.13.0
         - ruamel.yaml
         - {{ pin_subpackage('libcantera', exact=True) }}
     build:
@@ -230,6 +237,7 @@ outputs:
         - {{ compiler('cxx') }}
       imports:
         - cantera
+        - cantera._types
       source_files:
         - test/python
         - test/data
