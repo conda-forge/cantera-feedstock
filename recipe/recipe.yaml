@@ -77,14 +77,11 @@ outputs:
         - if: win
           then:
             - Library/bin/cantera_shared.dll
-            - Library/include/cantera_clib/**
             - share/cantera/data/**
             - share/cantera/doc/**
           else:
             - lib/libcantera.so*
             - lib/libcantera*.dylib
-            - include/cantera_clib/**
-            - lib/pkgconfig/cantera.pc
     requirements:
       build:
         - ${{ stdlib('c') }}
@@ -113,11 +110,14 @@ outputs:
         - if: win
           then:
             - Library/include/cantera/**
+            - Library/include/cantera_clib/**
             - Library/lib/cantera*.lib
             - Library/lib/cantera_shared.exp
             - share/cantera/samples/**
           else:
             - include/cantera/**
+            - include/cantera_clib/**
+            - lib/pkgconfig/cantera.pc
             - lib/libcantera.a
             - share/cantera/**
             - share/man/man1/**
@@ -136,6 +136,10 @@ outputs:
           include:
             - cantera/core.h
             - cantera/transport/Transport.h
+            - cantera_clib/ct.h
+          files:
+            - if: unix
+              then: lib/pkgconfig/cantera.pc
       - if: build_platform == target_platform
         then:
           script:
