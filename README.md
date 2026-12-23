@@ -3,13 +3,13 @@ About cantera-feedstock
 
 Feedstock license: [BSD-3-Clause](https://github.com/conda-forge/cantera-feedstock/blob/main/LICENSE.txt)
 
-Home: https://cantera.org
+Home: https://cantera.org/
 
 Package license: BSD-3-Clause
 
 Summary: Chemical kinetics, thermodynamics, and transport tool suite
 
-Development: https://github.com/cantera/cantera
+Development: https://github.com/Cantera/cantera
 
 Documentation: https://cantera.org/stable/python/index.html
 
