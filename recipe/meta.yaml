@@ -20,7 +20,7 @@ source:
     folder: data/example_data
 
 build:
-  number: 1
+  number: 2
   include_recipe: True
   script_env:
     - "CT_GIT_COMMIT=4a8358eb80cfeb50474386b5f9ec0b3a83519889"
