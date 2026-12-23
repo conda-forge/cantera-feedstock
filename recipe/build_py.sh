@@ -6,20 +6,9 @@ echo "******************************"
 echo "PYTHON ${PY_VER} BUILD STARTED"
 echo "******************************"
 
-# Remove old Python build files, if they're present
-if [ -d "build/python" ]; then
-    rm -r build/python
-    rm -r build/temp-py
-    rm $PREFIX/bin/ck2cti || true
-    rm $PREFIX/bin/ck2yaml || true
-    rm $PREFIX/bin/ctml_writer || true
-    rm $PREFIX/bin/cti2yaml || true
-    rm $PREFIX/bin/ctml2yaml || true
-fi
-
-${BUILD_PREFIX}/bin/python `which scons` build python_package='y' python_cmd="${PYTHON}" -j${CPU_COUNT}
-
-$PYTHON -m pip install --no-deps build/python
+# Each Python variant starts from the C++ stage's clean work tree.
+scons build python_package=y python_cmd="${PYTHON}" -j"${CPU_COUNT}"
+"${PYTHON}" -m pip install --no-deps --no-build-isolation build/python
 
 # Plugin library for loading Cantera Python extensions from C++
 mkdir -p $PREFIX/lib
@@ -30,6 +19,11 @@ if [[ "$target_platform" != osx-64 || "$PY_VERSION" != "3.10" ]]; then
     # TEMPORARY WORKAROUND: Do not include the shim library for Python 3.10 on Intel Mac
     # due to upstream issues; see https://github.com/conda-forge/cantera-feedstock/pull/28
     cp $SRC_DIR/build/lib/libcantera_python* $PREFIX/lib/
+    if [[ "$target_platform" == osx-* ]]; then
+        # SCons leaves the plugin's install name relative to the build tree.
+        plugin="libcantera_python${PY_VERSION//./_}.dylib"
+        "${INSTALL_NAME_TOOL:-install_name_tool}" -id "@rpath/$plugin" "$PREFIX/lib/$plugin"
+    fi
 fi
 
 if [[ "$target_platform" == osx-* ]]; then

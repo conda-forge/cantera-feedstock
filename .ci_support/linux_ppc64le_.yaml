@@ -26,14 +26,12 @@ hdf5:
 - 1.14.6
 libblas:
 - 3.9.* *netlib
-libboost_devel:
-- '1.90'
 libboost_headers:
 - '1.90'
 liblapack:
 - 3.9.* *netlib
 numpy:
-- '2'
+- 2
 pin_run_as_build:
   python:
     min_pin: x.x

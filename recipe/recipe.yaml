@@ -1,0 +1,302 @@
+schema_version: 1
+
+context:
+  version: "3.2.0"
+  # Update alongside the version when building from GitHub archives.
+  git_commit: 4a8358eb80cfeb50474386b5f9ec0b3a83519889
+  # The Intel macOS Doxygen 1.18.0 binary crashed generating Cantera.tag in #70.
+  doxygen: ${{ "doxygen <1.18" if build_platform == "osx-64" else "doxygen" }}
+
+recipe:
+  name: cantera-recipe
+  version: ${{ version }}
+
+source:
+  - url: https://github.com/Cantera/cantera/archive/v${{ version }}.tar.gz
+    sha256: f01e25e33f9d5e37db7ababe5af36b60caabff52dba04bb221d53e44735f60ec
+    patches:
+      # Backport https://github.com/Cantera/cantera/pull/2063 for NumPy >=2.4.
+      - numpy-species-slicing.patch
+  - url: https://github.com/Cantera/cantera-example-data/archive/v${{ version }}.tar.gz
+    sha256: 1b52e0d4e90c3b90213d71893167d13a27fec2790c9d79fbd6f3e71e0f778e4a
+    target_directory: data/example_data
+
+build:
+  number: 3
+
+outputs:
+  # Share the installed C++ files and SCons work tree across the three outputs.
+  - staging:
+      name: cpp
+    build:
+      script:
+        file: ${{ "build.bat" if win else "build.sh" }}
+        env:
+          CT_GIT_COMMIT: ${{ git_commit }}
+          # Staging outputs have no package version of their own.
+          CANTERA_VERSION: ${{ version }}
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+        # SCons needs a build interpreter independent of the Python binding variant.
+        - python >=3.10
+        - scons >=4.1
+        - packaging
+        - ${{ doxygen }}
+        - jinja2
+        - ruamel.yaml
+        - typing_extensions
+      host:
+        - libboost-headers
+        - fmt
+        - eigen-abi-devel
+        - yaml-cpp
+        - sundials
+        - hdf5
+        - highfive >=2.7
+        - if: win
+          then:
+            - pywin32
+            - openblas
+            - libblas * *openblas
+            - liblapack * *openblas
+          else:
+            - libblas
+            - liblapack
+        - if: osx
+          then: llvm-openmp
+        - if: linux
+          then: libgomp
+      ignore_run_exports:
+        from_package:
+          - libboost-headers
+
+  - package:
+      name: libcantera
+    inherit: cpp
+    build:
+      files:
+        - if: win
+          then:
+            - Library/bin/cantera_shared.dll
+            - Library/include/cantera_clib/**
+            - share/cantera/data/**
+            - share/cantera/doc/**
+          else:
+            - lib/libcantera.so*
+            - lib/libcantera*.dylib
+            - include/cantera_clib/**
+            - lib/pkgconfig/cantera.pc
+    requirements:
+      build:
+        - ${{ stdlib('c') }}
+      host:
+        # cantera_shared.dll imports openblas.dll directly.
+        - if: win
+          then: libopenblas
+      run:
+        - fmt
+        - if: win
+          then: blas * *openblas
+    tests:
+      - package_contents:
+          files:
+            - if: win
+              then: Library/bin/cantera_shared.dll
+              else: ${{ "lib/libcantera.dylib" if osx else "lib/libcantera.so" }}
+
+  - package:
+      name: libcantera-devel
+    inherit:
+      from: cpp
+      run_exports: false
+    build:
+      files:
+        - if: win
+          then:
+            - Library/include/cantera/**
+            - Library/lib/cantera*.lib
+            - Library/lib/cantera_shared.exp
+            - share/cantera/samples/**
+          else:
+            - include/cantera/**
+            - lib/libcantera.a
+            - share/cantera/**
+            - share/man/man1/**
+    requirements:
+      host:
+        - eigen-abi-devel
+      run:
+        - eigen-abi-devel
+        - fmt
+        - ${{ pin_subpackage('libcantera', exact=true) }}
+      # Cantera exposes Eigen types in its public C++ headers.
+      run_exports:
+        - ${{ pin_compatible('eigen-abi', upper_bound='x.x.x.x') }}
+    tests:
+      - package_contents:
+          include:
+            - cantera/transport.h
+      - if: build_platform == target_platform
+        then:
+          script:
+            - if: win
+              then: call test-lib\test-samples.bat
+              else: bash test-lib/test-samples.sh
+          files:
+            recipe:
+              - test-lib/**
+          requirements:
+            run:
+              - cmake
+              - if: not win
+                then: make
+              - scons
+              - pkgconfig
+              - ${{ compiler('c') }}
+              - ${{ compiler('cxx') }}
+              - numpy
+              - python
+
+  - package:
+      name: cantera
+    inherit:
+      from: cpp
+      run_exports: false
+    build:
+      script:
+        file: ${{ "build_py.bat" if win else "build_py.sh" }}
+        env:
+          CT_GIT_COMMIT: ${{ git_commit }}
+      files:
+        - if: win
+          then:
+            - Lib/site-packages/**
+            - Library/bin/cantera_python*.dll
+            - Scripts/**
+          else:
+            - lib/python*/site-packages/**
+            - lib/libcantera_python*
+            - bin/*
+      python:
+        entry_points:
+          - ck2yaml = cantera.ck2yaml:main
+          - cti2yaml = cantera.cti2yaml:main
+          - ctml2yaml = cantera.ctml2yaml:main
+          - yaml2ck = cantera.yaml2ck:main
+    requirements:
+      build:
+        - if: build_platform != target_platform
+          then:
+            - python
+            - cross-python_${{ target_platform }}
+            - numpy
+            - cython
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+        - scons >=4.1
+        - packaging
+        - ${{ doxygen }}
+      host:
+        - ${{ pin_subpackage('libcantera', exact=true) }}
+        - python
+        - pip
+        - setuptools
+        - packaging
+        - libboost-headers
+        - numpy
+        - fmt
+        - eigen-abi-devel
+        - yaml-cpp
+        - sundials
+        - hdf5
+        - highfive >=2.7
+        - cython
+        - jinja2
+        - ruamel.yaml
+        - if: win
+          then:
+            - pywin32
+            - openblas
+            - libblas * *openblas
+            - liblapack * *openblas
+          else:
+            - libblas
+            - liblapack
+        - if: osx
+          then: llvm-openmp
+        - if: linux
+          then: libgomp
+      ignore_run_exports:
+        from_package:
+          - libboost-headers
+        # Only libcantera links these libraries. Its exact pin carries their constraints.
+        by_name:
+          - hdf5
+          - libblas
+          - liblapack
+          - sundials
+          - yaml-cpp
+      run:
+        - python
+        # The C++ extension plugin embeds the Python interpreter.
+        - if: unix
+          then: ${{ pin_compatible('libpython', upper_bound='x.x') }}
+        - typing_extensions >=4.13.0
+        - ruamel.yaml
+        - ${{ pin_subpackage('libcantera', exact=true) }}
+    tests:
+      - python:
+          imports:
+            - cantera
+            - cantera._types
+      - script:
+          - if: ppc64le
+            # test_fluxes fails on ppc64le for unknown reasons.
+            then: python -m pytest -vv test/python -k "not test_fluxes"
+            else: python -m pytest -vv test/python
+          - cti2yaml --help
+          - ck2yaml --help
+          - ctml2yaml --help
+          - yaml2ck --help
+          - if: win
+            then: call test-lib\test-extensiblerate.bat
+          - if: unix and build_platform == target_platform and not (osx and x86_64 and match(python, "3.12.*"))
+            then: bash test-lib/test-extensiblerate.sh
+        files:
+          source:
+            - test/python/**
+            - test/data/**
+            - data/**
+          recipe:
+            - test-lib/**
+        requirements:
+          run:
+            - pytest
+            - pint
+            - ${{ pin_subpackage('libcantera-devel', exact=true) }}
+            - cmake
+            - if: not win
+              then: make
+            - scons
+            - ${{ compiler('c') }}
+            - ${{ compiler('cxx') }}
+
+about:
+  homepage: https://cantera.org
+  summary: Chemical kinetics, thermodynamics, and transport tool suite
+  license: BSD-3-Clause
+  license_file: License.txt
+  repository: https://github.com/Cantera/cantera
+  description: Cantera is an open-source suite of tools for problems involving chemical kinetics, thermodynamics, and transport processes
+  documentation: https://cantera.org/stable/python/index.html
+
+extra:
+  feedstock-name: cantera
+  recipe-maintainers:
+    - inducer
+    - bryanwweber
+    - matthiasdiener

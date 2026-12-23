@@ -1,4 +1,4 @@
-set +x
+set -e
 
 echo "****************************"
 echo "LIBRARY BUILD STARTED"
@@ -11,7 +11,7 @@ echo "extra_inc_dirs = '${PREFIX}/include'" >> cantera.conf
 echo "extra_lib_dirs = '${PREFIX}/lib'" >> cantera.conf
 echo "blas_lapack_libs = 'lapack,blas'" >> cantera.conf
 
-if [[ "${OSX_ARCH}" == "" ]]; then
+if [[ "$target_platform" != osx-* ]]; then
     echo "CC = '${CC}'" >> cantera.conf
     echo "CXX = '${CXX}'" >> cantera.conf
     echo "cc_flags = '${CFLAGS}'" >> cantera.conf
@@ -26,15 +26,12 @@ fi
 
 if [[ "$target_platform" == osx-* ]]; then
     # scons on osx uses major.minor while on linux it is major only
-    export APPLELINK_COMPATIBILITY_VERSION="$(echo ${PKG_VERSION} | cut -d. -f1)"
+    export APPLELINK_COMPATIBILITY_VERSION="${CANTERA_VERSION%%.*}"
     echo "APPLELINK_COMPATIBILITY_VERSION='${APPLELINK_COMPATIBILITY_VERSION}'" >> cantera.conf
 fi
 
-set -xe
-
-${BUILD_PREFIX}/bin/python `which scons` build -j${CPU_COUNT}
-
-set +xe
+scons build -j"${CPU_COUNT}"
+scons install
 
 echo "****************************"
 echo "BUILD COMPLETED SUCCESSFULLY"

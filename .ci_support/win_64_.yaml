@@ -18,12 +18,10 @@ fmt:
 - '12.1'
 hdf5:
 - 1.14.6
-libboost_devel:
-- '1.90'
 libboost_headers:
 - '1.90'
 numpy:
-- '2'
+- 2
 openblas:
 - 0.3.*
 pin_run_as_build:
