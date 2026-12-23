@@ -19,9 +19,9 @@ fmt:
 hdf5:
 - 1.14.6
 libboost_devel:
-- '1.88'
+- '1.90'
 libboost_headers:
-- '1.88'
+- '1.90'
 numpy:
 - '2'
 openblas:
