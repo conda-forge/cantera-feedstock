@@ -19,6 +19,11 @@ if [[ "$target_platform" != osx-64 || "$PY_VERSION" != "3.10" ]]; then
     # TEMPORARY WORKAROUND: Do not include the shim library for Python 3.10 on Intel Mac
     # due to upstream issues; see https://github.com/conda-forge/cantera-feedstock/pull/28
     cp $SRC_DIR/build/lib/libcantera_python* $PREFIX/lib/
+    if [[ "$target_platform" == osx-* ]]; then
+        # SCons leaves the plugin's install name relative to the build tree.
+        plugin="libcantera_python${PY_VERSION//./_}.dylib"
+        "${INSTALL_NAME_TOOL:-install_name_tool}" -id "@rpath/$plugin" "$PREFIX/lib/$plugin"
+    fi
 fi
 
 if [[ "$target_platform" == osx-* ]]; then

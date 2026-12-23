@@ -92,6 +92,10 @@ outputs:
     requirements:
       build:
         - ${{ stdlib('c') }}
+      host:
+        # cantera_shared.dll imports openblas.dll directly.
+        - if: win
+          then: libopenblas
       run:
         - fmt
         - if: win
@@ -239,7 +243,7 @@ outputs:
       run:
         - python
         # The C++ extension plugin embeds the Python interpreter.
-        - if: linux
+        - if: unix
           then: ${{ pin_compatible('libpython', upper_bound='x.x') }}
         - typing_extensions >=4.13.0
         - ruamel.yaml
