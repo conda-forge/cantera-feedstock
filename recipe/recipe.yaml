@@ -4,8 +4,8 @@ context:
   version: "3.2.0"
   # Update alongside the version when building from GitHub archives.
   git_commit: 4a8358eb80cfeb50474386b5f9ec0b3a83519889
-  # Doxygen 1.18.0 crashes generating Cantera.tag on macOS.
-  doxygen: ${{ "doxygen <1.18" if osx else "doxygen" }}
+  # The Intel macOS Doxygen 1.18.0 binary crashed generating Cantera.tag in #70.
+  doxygen: ${{ "doxygen <1.18" if build_platform == "osx-64" else "doxygen" }}
 
 recipe:
   name: cantera-recipe
