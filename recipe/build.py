@@ -10,6 +10,10 @@ jobs = max(1, int(env["CPU_COUNT"]) // (2 if windows else 1))
 python_package = env["CT_PYTHON_PACKAGE"]
 options = [f"python_package={python_package}"]
 
+if windows:
+    # Cantera selects MSVC flags only for "cl", while conda sets CC and CXX to "cl.exe".
+    options += ["CC=cl", "CXX=cl"]
+
 if python_package == "y":
     options.append(f"python_cmd={Path(env['PYTHON']).as_posix()}")
 else:
