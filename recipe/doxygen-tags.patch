@@ -1,0 +1,27 @@
+--- a/doc/doxygen/Doxyfile.in
++++ b/doc/doxygen/Doxyfile.in
+@@ -825,7 +825,7 @@
+ # LATEX_BIB_STYLE. To use this feature you need bibtex and perl available in the
+ # search path. See also \cite for info how to create references.
+ 
+-CITE_BIB_FILES         = doc/doxygen/cantera.bib
++CITE_BIB_FILES         =
+ 
+ #---------------------------------------------------------------------------
+ # Configuration options related to warning and progress messages
+@@ -2714,15 +2714,6 @@
+ 
+ MAX_DOT_GRAPH_DEPTH    = 4
+ 
+-# Set the DOT_MULTI_TARGETS tag to YES to allow dot to generate multiple output
+-# files in one run (i.e. multiple -o and -T options on the command line). This
+-# makes dot run faster, but since only newer versions of dot (>1.8.10) support
+-# this, this feature is disabled by default.
+-# The default value is: NO.
+-# This tag requires that the tag HAVE_DOT is set to YES.
+-
+-DOT_MULTI_TARGETS      = YES
+-
+ # If the GENERATE_LEGEND tag is set to YES doxygen will generate a legend page
+ # explaining the meaning of the various boxes and arrows in the dot generated
+ # graphs.
