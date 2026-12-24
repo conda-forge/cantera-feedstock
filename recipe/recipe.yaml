@@ -1,28 +1,28 @@
 schema_version: 1
 
 context:
-  version: "3.2.0"
-  # Update alongside the version when building from GitHub archives.
-  git_commit: 4a8358eb80cfeb50474386b5f9ec0b3a83519889
-  # The Intel macOS Doxygen 1.18.0 binary crashed generating Cantera.tag in #70.
-  doxygen: ${{ "doxygen <1.18" if build_platform == "osx-64" else "doxygen" }}
+  version: "4.0.0a2"
+  # Cantera/cantera#2235 adds Python 3.15 support.
+  git_commit: 2f9d2e75f3fa900cceca01b5514c397b67eec711
+  # Match the data/example_data gitlink at git_commit.
+  data_commit: 29d885b02a2325dd43e0afbe279ac4b48a1be31a
 
 recipe:
   name: cantera-recipe
   version: ${{ version }}
 
 source:
-  - url: https://github.com/Cantera/cantera/archive/v${{ version }}.tar.gz
-    sha256: f01e25e33f9d5e37db7ababe5af36b60caabff52dba04bb221d53e44735f60ec
+  - url: https://github.com/Cantera/cantera/archive/${{ git_commit }}.tar.gz
+    sha256: cb63e63c8b2e5b995b537d60f22ecb3489e564705a6d1fd900b47993852d6a37
     patches:
-      # Backport https://github.com/Cantera/cantera/pull/2063 for NumPy >=2.4.
-      - numpy-species-slicing.patch
-  - url: https://github.com/Cantera/cantera-example-data/archive/v${{ version }}.tar.gz
-    sha256: 1b52e0d4e90c3b90213d71893167d13a27fec2790c9d79fbd6f3e71e0f778e4a
+      # The C API needs Doxygen tags only. Skip BibTeX and the obsolete DOT setting.
+      - doxygen-tags.patch
+  - url: https://github.com/Cantera/cantera-example-data/archive/${{ data_commit }}.tar.gz
+    sha256: c58cf8ae5f28a4cfcc3515f3b1233154c1c7b944239f0c0c9fc1136ea5d99dbd
     target_directory: data/example_data
 
 build:
-  number: 3
+  number: 0
 
 outputs:
   # Share the installed C++ files and SCons work tree across the three outputs.
@@ -30,21 +30,21 @@ outputs:
       name: cpp
     build:
       script:
-        file: ${{ "build.bat" if win else "build.sh" }}
+        interpreter: python
+        file: build.py
         env:
           CT_GIT_COMMIT: ${{ git_commit }}
-          # Staging outputs have no package version of their own.
-          CANTERA_VERSION: ${{ version }}
+          CT_PYTHON_PACKAGE: "n"
     requirements:
       build:
         - ${{ compiler('c') }}
         - ${{ stdlib('c') }}
         - ${{ compiler('cxx') }}
         # SCons needs a build interpreter independent of the Python binding variant.
-        - python >=3.10
-        - scons >=4.1
+        - python >=3.12,<3.16
+        - scons >=4.5
         - packaging
-        - ${{ doxygen }}
+        - doxygen
         - jinja2
         - ruamel.yaml
         - typing_extensions
@@ -55,7 +55,7 @@ outputs:
         - yaml-cpp
         - sundials
         - hdf5
-        - highfive >=2.7
+        - highfive >=2.10
         - if: win
           then:
             - pywin32
@@ -81,14 +81,11 @@ outputs:
         - if: win
           then:
             - Library/bin/cantera_shared.dll
-            - Library/include/cantera_clib/**
             - share/cantera/data/**
             - share/cantera/doc/**
           else:
             - lib/libcantera.so*
             - lib/libcantera*.dylib
-            - include/cantera_clib/**
-            - lib/pkgconfig/cantera.pc
     requirements:
       build:
         - ${{ stdlib('c') }}
@@ -117,11 +114,14 @@ outputs:
         - if: win
           then:
             - Library/include/cantera/**
+            - Library/include/cantera_clib/**
             - Library/lib/cantera*.lib
             - Library/lib/cantera_shared.exp
             - share/cantera/samples/**
           else:
             - include/cantera/**
+            - include/cantera_clib/**
+            - lib/pkgconfig/cantera.pc
             - lib/libcantera.a
             - share/cantera/**
             - share/man/man1/**
@@ -138,7 +138,12 @@ outputs:
     tests:
       - package_contents:
           include:
-            - cantera/transport.h
+            - cantera/core.h
+            - cantera/transport/Transport.h
+            - cantera_clib/ct.h
+          files:
+            - if: unix
+              then: lib/pkgconfig/cantera.pc
       - if: build_platform == target_platform
         then:
           script:
@@ -166,14 +171,19 @@ outputs:
       from: cpp
       run_exports: false
     build:
+      skip: not match(python, ">=3.12,<3.16")
       script:
-        file: ${{ "build_py.bat" if win else "build_py.sh" }}
+        interpreter: python
+        file: build.py
         env:
           CT_GIT_COMMIT: ${{ git_commit }}
+          CT_PYTHON_PACKAGE: "y"
       files:
         - if: win
           then:
-            - Lib/site-packages/**
+            # Windows CPython 3.15 moved site-packages under lib/python.
+            - "[Ll]ib/site-packages/**"
+            - "[Ll]ib/python/site-packages/**"
             - Library/bin/cantera_python*.dll
             - Scripts/**
           else:
@@ -185,6 +195,7 @@ outputs:
           - ck2yaml = cantera.ck2yaml:main
           - cti2yaml = cantera.cti2yaml:main
           - ctml2yaml = cantera.ctml2yaml:main
+          - lxcat2yaml = cantera.lxcat2yaml:main
           - yaml2ck = cantera.yaml2ck:main
     requirements:
       build:
@@ -193,18 +204,23 @@ outputs:
             - python
             - cross-python_${{ target_platform }}
             - numpy
-            - cython
+            - cython >=3.0.8,!=3.1.2
         - ${{ compiler('c') }}
         - ${{ stdlib('c') }}
         - ${{ compiler('cxx') }}
-        - scons >=4.1
+        - scons >=4.5
         - packaging
-        - ${{ doxygen }}
+        - doxygen
       host:
+        # Identify the owner of the staged shared library for linkage checks.
         - ${{ pin_subpackage('libcantera', exact=true) }}
         - python
+        # The C++ plugin embeds Python. Unix Python 3.15 no longer pulls in libpython.
+        - if: unix
+          then: libpython
         - pip
         - setuptools
+        - wheel
         - packaging
         - libboost-headers
         - numpy
@@ -213,8 +229,8 @@ outputs:
         - yaml-cpp
         - sundials
         - hdf5
-        - highfive >=2.7
-        - cython
+        - highfive >=2.10
+        - cython >=3.0.8,!=3.1.2
         - jinja2
         - ruamel.yaml
         - if: win
@@ -246,13 +262,16 @@ outputs:
         - if: unix
           then: ${{ pin_compatible('libpython', upper_bound='x.x') }}
         - typing_extensions >=4.13.0
-        - ruamel.yaml
+        - numpy >=1.26.4,<3
+        - ruamel.yaml >=0.17.21,<1
         - ${{ pin_subpackage('libcantera', exact=true) }}
     tests:
       - python:
           imports:
             - cantera
             - cantera._types
+            - cantera._utils
+            - cantera.jacobians
       - script:
           - if: ppc64le
             # test_fluxes fails on ppc64le for unknown reasons.
@@ -261,10 +280,11 @@ outputs:
           - cti2yaml --help
           - ck2yaml --help
           - ctml2yaml --help
+          - lxcat2yaml --help
           - yaml2ck --help
           - if: win
             then: call test-lib\test-extensiblerate.bat
-          - if: unix and build_platform == target_platform and not (osx and x86_64 and match(python, "3.12.*"))
+          - if: unix and build_platform == target_platform
             then: bash test-lib/test-extensiblerate.sh
         files:
           source:

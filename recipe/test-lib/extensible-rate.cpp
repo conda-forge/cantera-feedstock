@@ -13,31 +13,29 @@ int kinetics1(int np, void* p)
 
     // set the state
     gas->setState_TPX(1001.0, OneAtm, "H:0.1, O2:1.0, N2:4.0");
-    int nsp = gas->nSpecies();
 
     // create a reactor
-    auto r = make_shared<IdealGasConstPressureReactor>(sol);
+    auto r = newReactorBase("IdealGasConstPressureReactor", sol);
 
     double dt = 1.e-5; // interval at which output is written
     int nsteps = 100; // number of intervals
 
     // create a 2D array to hold the output variables,
     // and store the values for the initial state
-    auto states = SolutionArray::create(sol);
+    auto states = SolutionArray::create(r->phase());
     states->addExtra("time", false);
     states->addExtra("P", false);
     AnyMap extra;
-    vector<double> state;
+    vector<double> state(r->phase()->thermo()->stateSize());
 
     extra["time"] = 0.0;
-    extra["P"] = sol->thermo()->pressure();
-    sol->thermo()->saveState(state);
+    extra["P"] = r->phase()->thermo()->pressure();
+    r->phase()->thermo()->saveState(state);
     states->append(state, extra);
 
     // create a container object to run the simulation
     // and add the reactor to it
-    vector<shared_ptr<ReactorBase>> reactors{r};
-    ReactorNet sim(reactors);
+    ReactorNet sim(r);
 
     // main loop
     clock_t t0 = clock(); // save start time
@@ -46,8 +44,8 @@ int kinetics1(int np, void* p)
         sim.advance(tm);
         cout << "time = " << tm << " s" << endl;
         extra["time"] = tm;
-        extra["P"] = sol->thermo()->pressure();
-        sol->thermo()->saveState(state);
+        extra["P"] = r->phase()->thermo()->pressure();
+        r->phase()->thermo()->saveState(state);
         states->append(state, extra);
     }
     clock_t t1 = clock(); // save end time
